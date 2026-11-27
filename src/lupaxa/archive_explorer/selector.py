@@ -70,9 +70,7 @@ def parse_selector_json(text: str) -> list[Segment]:
             raise AppError("selector path must be a string", ExitCode.USAGE)
         if index is not None and (isinstance(index, bool) or not isinstance(index, int)):
             raise AppError("selector index must be an integer", ExitCode.USAGE)
-        if occurrence is not None and (
-            isinstance(occurrence, bool) or not isinstance(occurrence, int)
-        ):
+        if occurrence is not None and (isinstance(occurrence, bool) or not isinstance(occurrence, int)):
             raise AppError("selector occurrence must be an integer", ExitCode.USAGE)
         if (path is None) == (index is None):
             raise AppError("selector entry needs exactly one of path or index", ExitCode.USAGE)
@@ -80,13 +78,7 @@ def parse_selector_json(text: str) -> list[Segment]:
             raise AppError("selector index starts at 1", ExitCode.USAGE)
         if occurrence is not None and occurrence < 1:
             raise AppError("selector occurrence starts at 1", ExitCode.USAGE)
-        segments.append(
-            Segment(
-                path=path,
-                index=index,
-                occurrence=occurrence,
-            )
-        )
+        segments.append(Segment(path=path, index=index, occurrence=occurrence))
     if not segments:
         raise AppError("selector is empty", ExitCode.USAGE)
     return segments

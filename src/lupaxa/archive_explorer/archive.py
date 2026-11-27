@@ -53,44 +53,22 @@ class Workspace:
         self.paths.clear()
 
 
-def open_archive(
-    path: Path,
-    *,
-    display_path: str | None = None,
-    password: str | None = None,
-    archive_format: str | None = None,
-    force: bool = False,
-) -> ArchiveSession:
+def open_archive(path: Path, *, display_path: str | None = None, password: str | None = None, archive_format: str | None = None, force: bool = False) -> ArchiveSession:
     """Open an archive after checking its signature."""
     if not path.is_file():
         raise AppError(f"archive not found: {path}", ExitCode.FAILURE)
     detected = detect_path(path)
     requested = canonical_format(archive_format) if archive_format else None
     if requested and detected and requested != detected and not force:
-        raise AppError(
-            f"signature indicates {detected}, not {requested}",
-            ExitCode.USAGE,
-        )
+        raise AppError(f"signature indicates {detected}, not {requested}", ExitCode.USAGE)
     chosen = requested or detected
     if chosen is None:
-        raise AppError(
-            "unrecognised archive format. Extensions are hints and are not used as proof.",
-            ExitCode.UNSUPPORTED,
-        )
-    session = open_format(
-        chosen,
-        path,
-        display_path=display_path or path.name,
-        password=password,
-    )
+        raise AppError("unrecognised archive format. Extensions are hints and are not used as proof.", ExitCode.UNSUPPORTED)
+    session = open_format(chosen, path, display_path=display_path or path.name, password=password)
     if requested and detected is None:
-        session.limitations.append(
-            "The archive format was requested explicitly because the signature was not recognised."
-        )
+        session.limitations.append("The archive format was requested explicitly because the signature was not recognised.")
     if force and requested and detected and requested != detected:
-        session.limitations.append(
-            f"Opened as {requested} despite a {detected} signature because --force was set."
-        )
+        session.limitations.append(f"Opened as {requested} despite a {detected} signature because --force was set.")
     return session
 
 
@@ -100,22 +78,12 @@ def select_member(members: list[Member], segment: Segment) -> Member:
         matches = [member for member in members if member.index == segment.index]
     else:
         needle = segment.path or ""
-        matches = [
-            member
-            for member in members
-            if member.path == needle
-            or member.normalised_path == needle
-            or normalise_path(member.path) == needle
-        ]
+        matches = [member for member in members if member.path == needle or member.normalised_path == needle or normalise_path(member.path) == needle]
         if segment.occurrence is not None:
             matches = [member for member in matches if member.occurrence == segment.occurrence]
         elif len(matches) > 1:
             choices = ", ".join(f"{item.member_id}@@{item.occurrence}" for item in matches)
-            raise AppError(
-                f"member path {needle} is ambiguous ({choices}). "
-                "Select it with @@occurrence, an index, or --selector.",
-                ExitCode.AMBIGUOUS,
-            )
+            raise AppError(f"member path {needle} is ambiguous ({choices}). Select it with @@occurrence, an index, or --selector.", ExitCode.AMBIGUOUS)
     if not matches:
         target = segment.path or f"#{segment.index}"
         raise AppError(f"member not found: {target}", ExitCode.NOT_FOUND)
@@ -125,24 +93,11 @@ def select_member(members: list[Member], segment: Segment) -> Member:
 
 
 def resolve_chain(
-    root: Path,
-    segments: list[Segment],
-    *,
-    password: str | None,
-    archive_format: str | None,
-    force: bool,
-    budget: Budget,
-    workspace: Workspace,
-    sessions: list[ArchiveSession],
+    root: Path, segments: list[Segment], *, password: str | None, archive_format: str | None, force: bool, budget: Budget, workspace: Workspace, sessions: list[ArchiveSession]
 ) -> tuple[ArchiveSession, Member]:
     """Open nested archives until the final segment is a member."""
     budget.check_depth(1)
-    session = open_archive(
-        root,
-        password=password,
-        archive_format=archive_format,
-        force=force,
-    )
+    session = open_archive(root, password=password, archive_format=archive_format, force=force)
     sessions.append(session)
     if not segments:
         raise AppError("a member selector is required", ExitCode.USAGE)
@@ -158,9 +113,7 @@ def resolve_chain(
         nested_display = f"{session.display_path}::{member.normalised_path}"
         session = open_archive(spilled, display_path=nested_display, password=password, force=force)
         session.materialised = True
-        session.limitations.append(
-            "The nested archive was written to temporary storage to open it."
-        )
+        session.limitations.append("The nested archive was written to temporary storage to open it.")
         sessions.append(session)
     raise AppError("member selector did not resolve", ExitCode.FAILURE)
 
@@ -184,15 +137,7 @@ def _compressed_tar_hint(head: bytes) -> str | None:
 
 
 def iter_nested(
-    session: ArchiveSession,
-    *,
-    budget: Budget,
-    workspace: Workspace,
-    password: str | None,
-    force: bool,
-    max_depth: int,
-    sessions: list[ArchiveSession],
-    errors: list[str] | None = None,
+    session: ArchiveSession, *, budget: Budget, workspace: Workspace, password: str | None, force: bool, max_depth: int, sessions: list[ArchiveSession], errors: list[str] | None = None
 ) -> Iterator[Member]:
     """Yield members, descending into nested archives up to ``max_depth``."""
 
@@ -209,16 +154,9 @@ def iter_nested(
                 budget.check_depth(depth + 1)
                 reader = current.open_member(member, budget)
                 spilled = workspace.spill(reader)
-                nested = open_archive(
-                    spilled,
-                    display_path=f"{current.display_path}::{member.normalised_path}",
-                    password=password,
-                    force=force,
-                )
+                nested = open_archive(spilled, display_path=f"{current.display_path}::{member.normalised_path}", password=password, force=force)
                 nested.materialised = True
-                nested.limitations.append(
-                    "This nested archive was materialised in temporary storage."
-                )
+                nested.limitations.append("This nested archive was materialised in temporary storage.")
                 sessions.append(nested)
             except AppError as exc:
                 if errors is not None:
@@ -245,11 +183,7 @@ def hash_member(session: ArchiveSession, member: Member, budget: Budget) -> str 
 
 def inferred_directories(members: list[Member]) -> list[Member]:
     """Return virtual directory nodes that the archive did not store explicitly."""
-    explicit = {
-        (member.normalised_path.rstrip("/") or member.normalised_path)
-        for member in members
-        if member.member_type == "directory"
-    }
+    explicit = {(member.normalised_path.rstrip("/") or member.normalised_path) for member in members if member.member_type == "directory"}
     found: set[str] = set()
     virtual: list[Member] = []
     for member in members:
@@ -264,15 +198,7 @@ def inferred_directories(members: list[Member]) -> list[Member]:
             found.add(path)
             virtual.append(
                 Member(
-                    index=0,
-                    path=path,
-                    normalised_path=path,
-                    member_id="inferred",
-                    member_type="directory",
-                    size=0,
-                    inferred=True,
-                    archive_path=member.archive_path,
-                    nesting_level=member.nesting_level,
+                    index=0, path=path, normalised_path=path, member_id="inferred", member_type="directory", size=0, inferred=True, archive_path=member.archive_path, nesting_level=member.nesting_level
                 )
             )
     return virtual

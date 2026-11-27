@@ -11,27 +11,12 @@ from collections import defaultdict
 
 from lupaxa.archive_explorer.limits import Limits
 from lupaxa.archive_explorer.models import Finding, Member
-from lupaxa.archive_explorer.paths import (
-    has_invalid_characters,
-    has_traversal,
-    is_absolute_member,
-    is_reserved_name,
-    is_unc,
-    is_windows_drive,
-    path_parts,
-)
+from lupaxa.archive_explorer.paths import has_invalid_characters, has_traversal, is_absolute_member, is_reserved_name, is_unc, is_windows_drive, path_parts
 
 _SEVERITY = ("critical", "high", "medium", "low", "informational", "unknown")
 
 
-def analyse(
-    members: list[Member],
-    *,
-    compressed_size: int | None,
-    limits: Limits,
-    nested_depth: int = 1,
-    malformed: str | None = None,
-) -> list[Finding]:
+def analyse(members: list[Member], *, compressed_size: int | None, limits: Limits, nested_depth: int = 1, malformed: str | None = None) -> list[Finding]:
     """Return findings for member metadata and declared sizes."""
     findings: list[Finding] = []
     if malformed:
@@ -83,8 +68,7 @@ def analyse(
                     "path.case-collision",
                     key,
                     "medium",
-                    "These paths collide when compared without case: "
-                    + ", ".join(sorted(originals)),
+                    "These paths collide when compared without case: " + ", ".join(sorted(originals)),
                     "A case-insensitive filesystem can overwrite one file with another.",
                     "Extract with flattened, unique names or onto a case-sensitive filesystem.",
                     "The check uses Unicode case folding.",
@@ -116,13 +100,7 @@ def analyse(
                 "Declared sizes can be smaller or larger than the real stream.",
             )
         )
-    if (
-        compressed_size
-        and declared_complete
-        and compressed_size > 0
-        and declared / compressed_size >= limits.suspicious_ratio
-        and declared >= 1_000_000
-    ):
+    if compressed_size and declared_complete and compressed_size > 0 and declared / compressed_size >= limits.suspicious_ratio and declared >= 1_000_000:
         findings.append(
             _finding(
                 "compression.suspicious-ratio",
@@ -146,9 +124,7 @@ def analyse(
                 "Depth counts archive containers, including the outermost file.",
             )
         )
-    findings.sort(
-        key=lambda item: (_SEVERITY.index(item.severity), item.finding_id, item.member or "")
-    )
+    findings.sort(key=lambda item: (_SEVERITY.index(item.severity), item.finding_id, item.member or ""))
     return findings
 
 
@@ -181,13 +157,7 @@ def _member_findings(member: Member, limits: Limits, findings: list[Finding]) ->
     if is_unc(path):
         findings.append(
             _finding(
-                "path.unc",
-                path,
-                "high",
-                "The member path is a UNC path.",
-                "Extracting it can address a network share.",
-                "Reject the member.",
-                "UNC detection treats both slash styles as equivalent.",
+                "path.unc", path, "high", "The member path is a UNC path.", "Extracting it can address a network share.", "Reject the member.", "UNC detection treats both slash styles as equivalent."
             )
         )
     if has_traversal(path):
@@ -208,16 +178,13 @@ def _member_findings(member: Member, limits: Limits, findings: list[Finding]) ->
                 "link.symlink",
                 path,
                 "medium",
-                "The member is a symbolic link"
-                + (f" to {member.link_target}." if member.link_target else "."),
+                "The member is a symbolic link" + (f" to {member.link_target}." if member.link_target else "."),
                 "A link can point at a file outside the destination after extraction.",
                 "Do not create the link unless that target has been checked.",
                 "Links are not followed during virtual file access.",
             )
         )
-        if member.link_target and (
-            is_absolute_member(member.link_target) or has_traversal(member.link_target)
-        ):
+        if member.link_target and (is_absolute_member(member.link_target) or has_traversal(member.link_target)):
             findings.append(
                 _finding(
                     "link.escapes",
@@ -235,8 +202,7 @@ def _member_findings(member: Member, limits: Limits, findings: list[Finding]) ->
                 "link.hardlink",
                 path,
                 "medium",
-                "The member is a hard link"
-                + (f" to {member.link_target}." if member.link_target else "."),
+                "The member is a hard link" + (f" to {member.link_target}." if member.link_target else "."),
                 "A hard link can alias a file outside the destination.",
                 "Create a regular copy, or allow the link only after the target is confined.",
                 "Not every format records a resolvable target.",
@@ -323,11 +289,7 @@ def _member_findings(member: Member, limits: Limits, findings: list[Finding]) ->
                 "Per-member compressed sizes are unavailable for some formats.",
             )
         )
-    if (
-        member.size is not None
-        and limits.max_member_bytes
-        and member.size > limits.max_member_bytes
-    ):
+    if member.size is not None and limits.max_member_bytes and member.size > limits.max_member_bytes:
         findings.append(
             _finding(
                 "compression.excessive-size",
@@ -347,14 +309,11 @@ def _member_findings(member: Member, limits: Limits, findings: list[Finding]) ->
                 "informational",
                 "The member is encrypted.",
                 "Contents, tests, and extraction need a password and a supported method.",
-                "Supply a password by a prompt, file, or standard input. "
-                "Do not put it on the command line.",
+                "Supply a password by a prompt, file, or standard input. Do not put it on the command line.",
                 "Metadata may still be visible without the password.",
             )
         )
-    if member.compression and (
-        member.compression.startswith("unsupported") or member.compression.startswith("method-")
-    ):
+    if member.compression and (member.compression.startswith("unsupported") or member.compression.startswith("method-")):
         findings.append(
             _finding(
                 "compression.unsupported",
@@ -368,13 +327,5 @@ def _member_findings(member: Member, limits: Limits, findings: list[Finding]) ->
         )
 
 
-def _finding(
-    finding_id: str,
-    member: str | None,
-    severity: str,
-    explanation: str,
-    consequence: str,
-    action: str,
-    limitations: str,
-) -> Finding:
+def _finding(finding_id: str, member: str | None, severity: str, explanation: str, consequence: str, action: str, limitations: str) -> Finding:
     return Finding(finding_id, member, severity, explanation, consequence, action, limitations)

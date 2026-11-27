@@ -109,9 +109,7 @@ class ArchiveSession:
             self._members = self._load_members()
         return self._members
 
-    def open_member(
-        self, member: Member, budget: Budget, stop_at: int | None = None
-    ) -> CountingReader:
+    def open_member(self, member: Member, budget: Budget, stop_at: int | None = None) -> CountingReader:
         """Stream one regular file."""
         raise AppError("this backend cannot stream members", ExitCode.UNSUPPORTED)
 
@@ -163,10 +161,7 @@ class ZipSession(ArchiveSession):
 
     def __init__(self, path: Path, display_path: str, password: str | None) -> None:
         super().__init__(path, display_path, password)
-        self.limitations.append(
-            "Traditional ZipCrypto can be decrypted. AES-encrypted ZIP members are not supported. "
-            "ZipCrypto is not strong encryption."
-        )
+        self.limitations.append("Traditional ZipCrypto can be decrypted. AES-encrypted ZIP members are not supported. ZipCrypto is not strong encryption.")
         try:
             self._zip = zipfile.ZipFile(path, mode="r")
         except zipfile.BadZipFile as exc:
@@ -231,24 +226,15 @@ class ZipSession(ArchiveSession):
         except (RuntimeError, zipfile.BadZipFile):
             return None
 
-    def open_member(
-        self, member: Member, budget: Budget, stop_at: int | None = None
-    ) -> CountingReader:
+    def open_member(self, member: Member, budget: Budget, stop_at: int | None = None) -> CountingReader:
         """Stream a ZIP member."""
         if member.member_type == "symlink":
-            raise AppError(
-                f"{member.path} is a symbolic link"
-                + (f" to {member.link_target}" if member.link_target else ""),
-                ExitCode.UNSUPPORTED,
-            )
+            raise AppError(f"{member.path} is a symbolic link" + (f" to {member.link_target}" if member.link_target else ""), ExitCode.UNSUPPORTED)
         if member.member_type != "file":
             raise AppError(f"{member.path} is not a regular file", ExitCode.UNSUPPORTED)
         info = self._zip.infolist()[member.index - 1]
         if info.compress_type == 99 or (info.compress_type not in _ZIP_METHODS):
-            raise AppError(
-                f"unsupported compression for {member.path}",
-                ExitCode.UNSUPPORTED,
-            )
+            raise AppError(f"unsupported compression for {member.path}", ExitCode.UNSUPPORTED)
         if stop_at is None:
             budget.check_declared(member.size)
         else:
@@ -287,14 +273,8 @@ class TarSession(ArchiveSession):
         self.format_id = format_id
         self.random_access = format_id == "tar"
         if format_id != "tar":
-            self.limitations.append(
-                "Compressed TAR members are reached by sequential decompression. "
-                "Per-member compressed sizes are not available."
-            )
-        self.limitations.append(
-            "TAR filenames are decoded as UTF-8 with surrogateescape. "
-            "The format does not always declare an encoding."
-        )
+            self.limitations.append("Compressed TAR members are reached by sequential decompression. Per-member compressed sizes are not available.")
+        self.limitations.append("TAR filenames are decoded as UTF-8 with surrogateescape. The format does not always declare an encoding.")
         if format_id == "tar.zst":
             self.limitations.append("tar.zst is streamed from the start for every member read.")
         self.compression = {
@@ -359,21 +339,12 @@ class TarSession(ArchiveSession):
                 owned.close()
         return _stamp(members, self.display_path)
 
-    def open_member(
-        self, member: Member, budget: Budget, stop_at: int | None = None
-    ) -> CountingReader:
+    def open_member(self, member: Member, budget: Budget, stop_at: int | None = None) -> CountingReader:
         """Stream a TAR member, scanning from the start when the stream is sequential."""
         if member.member_type == "symlink":
-            raise AppError(
-                f"{member.path} is a symbolic link to "
-                f"{member.link_target or 'an unspecified target'}",
-                ExitCode.UNSUPPORTED,
-            )
+            raise AppError(f"{member.path} is a symbolic link to {member.link_target or 'an unspecified target'}", ExitCode.UNSUPPORTED)
         if member.member_type == "hardlink":
-            raise AppError(
-                f"{member.path} is a hard link to {member.link_target or 'an unspecified target'}",
-                ExitCode.UNSUPPORTED,
-            )
+            raise AppError(f"{member.path} is a hard link to {member.link_target or 'an unspecified target'}", ExitCode.UNSUPPORTED)
         if member.member_type != "file":
             raise AppError(f"{member.path} is not a regular file", ExitCode.UNSUPPORTED)
         if stop_at is None:
@@ -412,14 +383,7 @@ class TarSession(ArchiveSession):
 class _OwnedReader(CountingReader):
     """A member stream that also owns the archive it was opened from."""
 
-    def __init__(
-        self,
-        raw: IO[bytes],
-        budget: Budget,
-        stop_at: int | None,
-        archive: tarfile.TarFile,
-        owned: IO[bytes] | None,
-    ) -> None:
+    def __init__(self, raw: IO[bytes], budget: Budget, stop_at: int | None, archive: tarfile.TarFile, owned: IO[bytes] | None) -> None:
         super().__init__(raw, budget, stop_at)
         self._archive = archive
         self._owned_input = owned
@@ -469,15 +433,7 @@ class SingleSession(ArchiveSession):
 
     random_access = True
 
-    def __init__(
-        self,
-        path: Path,
-        display_path: str,
-        password: str | None,
-        format_id: str,
-        opener: Callable[[Path], IO[bytes]],
-        declared_size: int | None,
-    ) -> None:
+    def __init__(self, path: Path, display_path: str, password: str | None, format_id: str, opener: Callable[[Path], IO[bytes]], declared_size: int | None) -> None:
         super().__init__(path, display_path, password)
         self.format_id = format_id
         self.backend_name = format_id
@@ -485,9 +441,7 @@ class SingleSession(ArchiveSession):
         self._opener = opener
         self._declared_size = declared_size
         self.compression = format_id
-        self.limitations.append(
-            "This format stores one data stream and does not contain filenames or directories."
-        )
+        self.limitations.append("This format stores one data stream and does not contain filenames or directories.")
         if format_id == "gzip":
             self.limitations.append("The gzip uncompressed size is stored modulo 2^32.")
         name = path.name
@@ -512,9 +466,7 @@ class SingleSession(ArchiveSession):
         )
         return _stamp([member], self.display_path)
 
-    def open_member(
-        self, member: Member, budget: Budget, stop_at: int | None = None
-    ) -> CountingReader:
+    def open_member(self, member: Member, budget: Budget, stop_at: int | None = None) -> CountingReader:
         """Stream the single decompressed payload."""
         if stop_at is None:
             budget.check_declared(member.size)
@@ -582,22 +534,16 @@ class SevenZipSession(ArchiveSession):
                     size=0 if info.is_directory else info.uncompressed,
                     compressed_size=info.compressed,
                     mtime=mtime,
-                    mtime_timezone="UTC"
-                    if mtime is not None and mtime.tzinfo is not None
-                    else None,
+                    mtime_timezone="UTC" if mtime is not None and mtime.tzinfo is not None else None,
                     compression="7z",
                     encrypted=None,
                     checksum_algorithm="crc32" if info.crc32 is not None else None,
-                    checksum_value=f"{info.crc32 & 0xFFFFFFFF:08x}"
-                    if info.crc32 is not None
-                    else None,
+                    checksum_value=f"{info.crc32 & 0xFFFFFFFF:08x}" if info.crc32 is not None else None,
                 )
             )
         return _stamp(members, self.display_path)
 
-    def open_member(
-        self, member: Member, budget: Budget, stop_at: int | None = None
-    ) -> CountingReader:
+    def open_member(self, member: Member, budget: Budget, stop_at: int | None = None) -> CountingReader:
         """Materialise one 7z member up to the budget and return it as a stream."""
         if member.member_type != "file":
             raise AppError(f"{member.path} is not a regular file", ExitCode.UNSUPPORTED)
@@ -607,12 +553,7 @@ class SevenZipSession(ArchiveSession):
         budget.check_declared(min(member.size, limit) if member.size is not None else limit)
         factory = self._py7zr.io.BytesIOFactory(limit)
         try:
-            archive = self._py7zr.SevenZipFile(
-                self.path,
-                mode="r",
-                password=self._password,
-                max_extract_size=limit,
-            )
+            archive = self._py7zr.SevenZipFile(self.path, mode="r", password=self._password, max_extract_size=limit)
             try:
                 archive.extract(targets=[member.path], factory=factory)
             finally:
@@ -665,14 +606,8 @@ class RarSession(ArchiveSession):
         self.backend_version = _dist_version("rarfile")
         tool = _rar_tool(rarfile)
         if tool is None:
-            raise AppError(
-                "RAR reading needs an external unrar, unar, 7z, or bsdtar executable",
-                ExitCode.UNSUPPORTED,
-            )
-        self.limitations.append(
-            f"RAR support is read-only and uses the external tool {tool}. "
-            "Random access is not promised."
-        )
+            raise AppError("RAR reading needs an external unrar, unar, 7z, or bsdtar executable", ExitCode.UNSUPPORTED)
+        self.limitations.append(f"RAR support is read-only and uses the external tool {tool}. Random access is not promised.")
         try:
             self._rar = rarfile.RarFile(path)
             if password:
@@ -716,18 +651,12 @@ class RarSession(ArchiveSession):
                     encrypted=bool(getattr(info, "needs_password", lambda: False)()),
                     link_target=getattr(info, "link_target", None) or None,
                     checksum_algorithm="crc32" if getattr(info, "CRC", None) is not None else None,
-                    checksum_value=(
-                        f"{info.CRC & 0xFFFFFFFF:08x}"
-                        if getattr(info, "CRC", None) is not None
-                        else None
-                    ),
+                    checksum_value=(f"{info.CRC & 0xFFFFFFFF:08x}" if getattr(info, "CRC", None) is not None else None),
                 )
             )
         return _stamp(members, self.display_path)
 
-    def open_member(
-        self, member: Member, budget: Budget, stop_at: int | None = None
-    ) -> CountingReader:
+    def open_member(self, member: Member, budget: Budget, stop_at: int | None = None) -> CountingReader:
         """Stream a RAR member through the external tool."""
         if member.member_type != "file":
             raise AppError(f"{member.path} is not a regular file", ExitCode.UNSUPPORTED)
@@ -769,13 +698,7 @@ def _rar_tool(module: object) -> str | None:
     return str(getattr(setup, "name", None) or getattr(module, "UNRAR_TOOL", None) or "")
 
 
-def open_format(
-    format_id: str,
-    path: Path,
-    *,
-    display_path: str,
-    password: str | None,
-) -> ArchiveSession:
+def open_format(format_id: str, path: Path, *, display_path: str, password: str | None) -> ArchiveSession:
     """Open ``path`` with the backend for ``format_id``."""
     if format_id == "zip":
         return ZipSession(path, display_path, password)
@@ -786,32 +709,11 @@ def open_format(
     if format_id == "rar":
         return RarSession(path, display_path, password)
     if format_id == "gzip":
-        return SingleSession(
-            path,
-            display_path,
-            password,
-            format_id,
-            lambda item: cast(IO[bytes], gzip.open(item, "rb")),
-            _gzip_isize(path),
-        )
+        return SingleSession(path, display_path, password, format_id, lambda item: cast(IO[bytes], gzip.open(item, "rb")), _gzip_isize(path))
     if format_id == "bzip2":
-        return SingleSession(
-            path,
-            display_path,
-            password,
-            format_id,
-            lambda item: cast(IO[bytes], bz2.open(item, "rb")),
-            None,
-        )
+        return SingleSession(path, display_path, password, format_id, lambda item: cast(IO[bytes], bz2.open(item, "rb")), None)
     if format_id == "xz":
-        return SingleSession(
-            path,
-            display_path,
-            password,
-            format_id,
-            lambda item: cast(IO[bytes], lzma.open(item, "rb")),
-            None,
-        )
+        return SingleSession(path, display_path, password, format_id, lambda item: cast(IO[bytes], lzma.open(item, "rb")), None)
     if format_id == "zstd":
         return SingleSession(path, display_path, password, format_id, _zstd_open, _zstd_size(path))
     raise AppError(f"unsupported archive format: {format_id}", ExitCode.UNSUPPORTED)
@@ -893,13 +795,7 @@ def capabilities() -> list[Capability]:
         _single_capability("gzip", "gzip", True),
         _single_capability("bzip2", "bz2", True),
         _single_capability("xz", "lzma", True),
-        _single_capability(
-            "zstd",
-            "zstandard",
-            zstd_version != "unknown",
-            version=zstd_version,
-            optional=True,
-        ),
+        _single_capability("zstd", "zstandard", zstd_version != "unknown", version=zstd_version, optional=True),
     ]
     return rows
 
@@ -935,9 +831,7 @@ def _zip_capability() -> Capability:
     )
 
 
-def _tar_capability(
-    format_id: str, random_access: bool, extra: list[str] | None = None
-) -> Capability:
+def _tar_capability(format_id: str, random_access: bool, extra: list[str] | None = None) -> Capability:
     limits = [
         "Encrypted TAR is not supported.",
         "Per-member compressed sizes are not available.",
@@ -1013,13 +907,7 @@ def _rar_capability(package: bool, tool: str | None) -> Capability:
     )
 
 
-def _single_capability(
-    format_id: str,
-    backend: str,
-    available: bool,
-    version: str | None = None,
-    optional: bool = False,
-) -> Capability:
+def _single_capability(format_id: str, backend: str, available: bool, version: str | None = None, optional: bool = False) -> Capability:
     return Capability(
         format_id=format_id,
         detection=True,

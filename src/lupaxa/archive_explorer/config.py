@@ -69,11 +69,7 @@ def user_config_path(environ: dict[str, str], home: Path) -> Path | None:
     return root / "archive-explorer" / "config.toml"
 
 
-def load_settings(
-    environ: dict[str, str] | None = None,
-    home: Path | None = None,
-    explicit: Path | None = None,
-) -> Settings:
+def load_settings(environ: dict[str, str] | None = None, home: Path | None = None, explicit: Path | None = None) -> Settings:
     """Load settings from the explicit file or the user file."""
     env = dict(os.environ if environ is None else environ)
     home_path = home if home is not None else Path.home()
@@ -142,9 +138,7 @@ def _apply(settings: Settings, data: dict[str, object]) -> None:
     if "max_members" in data:
         limits.max_members = _non_negative(data["max_members"], "max_members")
     if "max_decompressed_bytes" in data:
-        limits.max_decompressed_bytes = _non_negative(
-            data["max_decompressed_bytes"], "max_decompressed_bytes"
-        )
+        limits.max_decompressed_bytes = _non_negative(data["max_decompressed_bytes"], "max_decompressed_bytes")
     if "max_temp_bytes" in data:
         limits.max_temp_bytes = _non_negative(data["max_temp_bytes"], "max_temp_bytes")
     if "max_member_bytes" in data:
@@ -179,9 +173,7 @@ def _apply(settings: Settings, data: dict[str, object]) -> None:
     if "report_format" in data:
         settings.report_format = _choice(data["report_format"], _OUTPUTS, "report_format")
     if "encoding_errors" in data:
-        settings.encoding_errors = _choice(
-            data["encoding_errors"], {"strict", "replace", "ignore"}, "encoding_errors"
-        )
+        settings.encoding_errors = _choice(data["encoding_errors"], {"strict", "replace", "ignore"}, "encoding_errors")
     settings.limits = limits
 
 

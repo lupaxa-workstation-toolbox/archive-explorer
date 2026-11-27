@@ -91,9 +91,7 @@ def test_nested_access_extract_and_safety(tmp_path: Path) -> None:
     _tar(inner, {"config/settings.toml": b"database_url = x\n"})
     outer = tmp_path / "outer.zip"
     _zip(outer, {"projects/source.tar": inner.read_bytes()})
-    code, out, err = _run(
-        ["cat", str(outer), "--path", "projects/source.tar::config/settings.toml"]
-    )
+    code, out, err = _run(["cat", str(outer), "--path", "projects/source.tar::config/settings.toml"])
     assert code == 0, err
     assert out == b"database_url = x\n"
     destination = tmp_path / "settings.toml"
@@ -111,9 +109,7 @@ def test_nested_access_extract_and_safety(tmp_path: Path) -> None:
     assert destination.read_bytes() == b"database_url = x\n"
     slip = tmp_path / "slip.zip"
     _zip(slip, {"../evil.txt": b"nope"})
-    code, _out, err = _run(
-        ["get", str(slip), "--path", "../evil.txt", "--dest", str(tmp_path / "out")]
-    )
+    code, _out, err = _run(["get", str(slip), "--path", "../evil.txt", "--dest", str(tmp_path / "out")])
     assert code == 4
     assert not (tmp_path / "evil.txt").exists()
     code, out, err = _run(["safety", str(slip), "--json"])
@@ -143,9 +139,7 @@ def test_diff_duplicates_password_and_formats(tmp_path: Path) -> None:
     assert code == 6
     password = tmp_path / "password.txt"
     password.write_text("hunter2\n", encoding="utf-8")
-    code, out, err = _run(
-        ["cat", str(secret), "--path", "secret.txt", "--password-file", str(password)]
-    )
+    code, out, err = _run(["cat", str(secret), "--path", "secret.txt", "--password-file", str(password)])
     assert code == 0, err
     assert out == b"secret-value"
     code, out, err = _run(["formats", "--json"])

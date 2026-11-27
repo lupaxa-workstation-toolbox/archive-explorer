@@ -66,11 +66,7 @@ def looks_like_tar(blob: bytes) -> bool:
 
 def detect_bytes(blob: bytes) -> str | None:
     """Identify a format from a prefix, when the prefix is decisive."""
-    if (
-        blob.startswith(b"PK\x03\x04")
-        or blob.startswith(b"PK\x05\x06")
-        or blob.startswith(b"PK\x07\x08")
-    ):
+    if blob.startswith(b"PK\x03\x04") or blob.startswith(b"PK\x05\x06") or blob.startswith(b"PK\x07\x08"):
         return "zip"
     if blob.startswith(b"7z\xbc\xaf\x27\x1c"):
         return "7z"

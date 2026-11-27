@@ -37,12 +37,7 @@ class Context:
     follow_symlinks: bool = False
     secrets: list[str] = field(default_factory=list)
 
-    def emit(
-        self,
-        payload: dict[str, object],
-        text: str,
-        records: list[dict[str, object]] | None = None,
-    ) -> None:
+    def emit(self, payload: dict[str, object], text: str, records: list[dict[str, object]] | None = None) -> None:
         """Write a command result to stdout or ``--output``."""
         if self.output_format == "json":
             data = dumps(payload).encode("utf-8")

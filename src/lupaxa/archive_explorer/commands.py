@@ -13,42 +13,18 @@ from collections.abc import Callable, Iterable, Sequence
 from datetime import datetime
 from pathlib import Path
 
-from lupaxa.archive_explorer.archive import (
-    archive_summary,
-    close_sessions,
-    directory_sizes,
-    hash_member,
-    inferred_directories,
-    iter_nested,
-    open_archive,
-    resolve_chain,
-    select_member,
-    sniff_nested,
-)
+from lupaxa.archive_explorer.archive import archive_summary, close_sessions, directory_sizes, hash_member, inferred_directories, iter_nested, open_archive, resolve_chain, select_member, sniff_nested
 from lupaxa.archive_explorer.backends import ArchiveSession, capabilities
 from lupaxa.archive_explorer.context import Context, write_atomic
 from lupaxa.archive_explorer.errors import AppError, ExitCode
 from lupaxa.archive_explorer.models import Member
 from lupaxa.archive_explorer.paths import confine, has_traversal, is_absolute_member
-from lupaxa.archive_explorer.render import (
-    diff_text,
-    duplicates_text,
-    envelope,
-    escape_terminal,
-    findings_text,
-    formats_text,
-    inspect_text,
-    member_lines,
-    test_text,
-    tree_text,
-)
+from lupaxa.archive_explorer.render import diff_text, duplicates_text, envelope, escape_terminal, findings_text, formats_text, inspect_text, member_lines, test_text, tree_text
 from lupaxa.archive_explorer.safety import analyse
 from lupaxa.archive_explorer.selector import Segment, parse_selector_json, parse_virtual_path
 
 
-def run_inspect(
-    ctx: Context, path: Path, *, detailed: bool, member: str | None, nested: bool
-) -> int:
+def run_inspect(ctx: Context, path: Path, *, detailed: bool, member: str | None, nested: bool) -> int:
     """Inspect an archive and return an exit code."""
     session, members = _subject(ctx, path, member)
     sniff_nested(session, members, ctx.budget)
@@ -59,19 +35,11 @@ def run_inspect(
         for item in _descendants(ctx, session, errors):
             if item.nested_format and item.nesting_level:
                 nested_count += 1
-    findings = analyse(
-        members,
-        compressed_size=_as_int(summary.get("compressed_size")),
-        limits=ctx.budget.limits,
-    )
+    findings = analyse(members, compressed_size=_as_int(summary.get("compressed_size")), limits=ctx.budget.limits)
     times = [item.mtime for item in members if item.mtime is not None]
     files = [item for item in members if item.member_type == "file" and item.size is not None]
     largest = sorted(files, key=lambda item: item.size or 0, reverse=True)[: 10 if detailed else 5]
-    dirs = sorted(
-        ((name, size) for name, size in directory_sizes(members).items() if size is not None),
-        key=lambda item: item[1],
-        reverse=True,
-    )[: 10 if detailed else 5]
+    dirs = sorted(((name, size) for name, size in directory_sizes(members).items() if size is not None), key=lambda item: item[1], reverse=True)[: 10 if detailed else 5]
     types: dict[str, int] = defaultdict(int)
     empty = 0
     methods: set[str] = set()
@@ -130,15 +98,7 @@ def run_list(ctx: Context, path: Path, args: object) -> int:
     return ExitCode.OK
 
 
-def _tree(
-    name: str,
-    members: list[Member],
-    *,
-    depth: object,
-    directories_only: bool,
-    sizes: bool,
-    prefix: object,
-) -> dict[str, object]:
+def _tree(name: str, members: list[Member], *, depth: object, directories_only: bool, sizes: bool, prefix: object) -> dict[str, object]:
     """Build a virtual directory tree from member paths."""
     root: dict[str, object] = {"name": Path(name).name, "children": [], "size": 0}
     nodes: dict[str, dict[str, object]] = {"": root}
@@ -162,8 +122,7 @@ def _tree(
             is_leaf = index == len(parts) - 1
             if key not in nodes:
                 node: dict[str, object] = {
-                    "name": part
-                    + ("/" if not is_leaf or member.member_type == "directory" else ""),
+                    "name": part + ("/" if not is_leaf or member.member_type == "directory" else ""),
                     "children": [],
                     "size": member.size if is_leaf else 0,
                     "type": member.member_type if is_leaf else "directory",
@@ -200,9 +159,7 @@ def _sort_nodes(node: dict[str, object]) -> None:
     children = node.get("children")
     if not isinstance(children, list):
         return
-    children.sort(
-        key=lambda item: str(item.get("name", "")).casefold() if isinstance(item, dict) else ""
-    )
+    children.sort(key=lambda item: str(item.get("name", "")).casefold() if isinstance(item, dict) else "")
     for child in children:
         if isinstance(child, dict):
             _sort_nodes(child)
@@ -213,14 +170,7 @@ def run_tree(ctx: Context, path: Path, args: object) -> int:
     session = _root(ctx, path)
     members = session.list_members()
     sniff_nested(session, members, ctx.budget)
-    root = _tree(
-        session.display_path,
-        members,
-        depth=_opt(args, "depth"),
-        directories_only=bool(_opt(args, "directories_only")),
-        sizes=bool(_opt(args, "sizes")),
-        prefix=_opt(args, "path"),
-    )
+    root = _tree(session.display_path, members, depth=_opt(args, "depth"), directories_only=bool(_opt(args, "directories_only")), sizes=bool(_opt(args, "sizes")), prefix=_opt(args, "path"))
     payload = envelope("tree", "completed", archive={"path": session.display_path}, tree=root)
     ctx.emit(payload, tree_text(root, sizes=bool(_opt(args, "sizes"))))
     return ExitCode.OK
@@ -230,19 +180,11 @@ def run_find(ctx: Context, path: Path, args: object) -> int:
     """Find members by attribute."""
     session = _root(ctx, path)
     errors: list[str] = []
-    listed = list(
-        _descendants(ctx, session, errors) if _opt(args, "nested") else session.list_members()
-    )
+    listed = list(_descendants(ctx, session, errors) if _opt(args, "nested") else session.list_members())
     source: list[Member] = [*listed, *inferred_directories(listed)]
     matched = [item for item in source if _matches(item, args)]
     records = [item.to_dict() for item in matched]
-    payload = envelope(
-        "find",
-        "partial" if errors else "completed",
-        match_count=len(records),
-        members=records,
-        errors=errors,
-    )
+    payload = envelope("find", "partial" if errors else "completed", match_count=len(records), members=records, errors=errors)
     ctx.emit(payload, member_lines(records, long=True), records)
     if errors:
         return ExitCode.PARTIAL
@@ -259,9 +201,7 @@ def run_grep(ctx: Context, path: Path, args: object) -> int:
         raise AppError("search pattern is too long", ExitCode.USAGE)
     matcher = _matcher(pattern, bool(_opt(args, "regex")), bool(_opt(args, "ignore_case")))
     errors: list[str] = []
-    source: Iterable[Member] = (
-        _descendants(ctx, session, errors) if _opt(args, "nested") else session.list_members()
-    )
+    source: Iterable[Member] = _descendants(ctx, session, errors) if _opt(args, "nested") else session.list_members()
     records: list[dict[str, object]] = []
     failures: list[dict[str, object]] = []
     for member in source:
@@ -291,20 +231,13 @@ def run_grep(ctx: Context, path: Path, args: object) -> int:
                 )
             )
         except AppError as exc:
-            failures.append(
-                {"member": member.virtual_path(), "message": exc.message, "code": exc.code}
-            )
+            failures.append({"member": member.virtual_path(), "message": exc.message, "code": exc.code})
     status = "partial" if failures or errors else "completed"
-    payload = envelope(
-        "grep", status, match_count=len(records), matches=records, errors=failures + errors
-    )
+    payload = envelope("grep", status, match_count=len(records), matches=records, errors=failures + errors)
     if _opt(args, "count") or _opt(args, "files_with_matches"):
         text = "".join(f"{item['path']}:{item['count']}\n" for item in records)
     else:
-        text = "".join(
-            escape_terminal(f"{item['path']}:{item.get('line', '')}:{item.get('text', '')}") + "\n"
-            for item in records
-        )
+        text = "".join(escape_terminal(f"{item['path']}:{item.get('line', '')}:{item.get('text', '')}") + "\n" for item in records)
     ctx.emit(payload, text, records)
     if failures:
         return ExitCode.PARTIAL
@@ -315,16 +248,7 @@ def run_grep(ctx: Context, path: Path, args: object) -> int:
 
 def run_cat(ctx: Context, path: Path, args: object) -> int:
     """Stream one member to standard output."""
-    session, member = resolve_chain(
-        path,
-        _segments(args),
-        password=ctx.password,
-        archive_format=ctx.archive_format,
-        force=ctx.force,
-        budget=ctx.budget,
-        workspace=ctx.workspace,
-        sessions=ctx.sessions,
-    )
+    session, member = resolve_chain(path, _segments(args), password=ctx.password, archive_format=ctx.archive_format, force=ctx.force, budget=ctx.budget, workspace=ctx.workspace, sessions=ctx.sessions)
     member = _follow(session, member, ctx)
     if member.member_type != "file":
         raise AppError(f"{member.path} is not a regular file", ExitCode.UNSUPPORTED)
@@ -333,9 +257,7 @@ def run_cat(ctx: Context, path: Path, args: object) -> int:
         with session.open_member(member, ctx.budget, stop_at=8192) as probe:
             sample = probe.read(8192)
         if looks_binary(sample):
-            raise AppError(
-                "refusing to write binary data to a terminal without --force", ExitCode.USAGE
-            )
+            raise AppError("refusing to write binary data to a terminal without --force", ExitCode.USAGE)
     with session.open_member(member, ctx.budget) as reader:
         while True:
             chunk = reader.read(1024 * 1024)
@@ -370,14 +292,7 @@ def run_get(ctx: Context, path: Path, args: object) -> int:
     for owner, member in chosen:
         try:
             target = _extract(
-                ctx,
-                owner,
-                member,
-                root,
-                flatten=bool(_opt(args, "flatten")),
-                dry_run=dry_run,
-                allow_symlinks=bool(_opt(args, "allow_symlinks")),
-                allow_hardlinks=bool(_opt(args, "allow_hardlinks")),
+                ctx, owner, member, root, flatten=bool(_opt(args, "flatten")), dry_run=dry_run, allow_symlinks=bool(_opt(args, "allow_symlinks")), allow_hardlinks=bool(_opt(args, "allow_hardlinks"))
             )
             if target is not None:
                 written.append(str(target))
@@ -385,10 +300,7 @@ def run_get(ctx: Context, path: Path, args: object) -> int:
             failures += 1
             ctx.stderr.write(exc.message + "\n")
     status = "completed" if not failures else "partial"
-    ctx.emit(
-        envelope("get", status, extracted=written, failures=failures),
-        "".join(f"{item}\n" for item in written),
-    )
+    ctx.emit(envelope("get", status, extracted=written, failures=failures), "".join(f"{item}\n" for item in written))
     if failures and failures == len(chosen):
         return ExitCode.SAFETY
     if failures:
@@ -403,19 +315,8 @@ def run_diff(ctx: Context, old: Path, new: Path, args: object) -> int:
     right = _root(ctx, new)
     errors: list[str] = []
     left_members = _descendants(ctx, left, errors) if _opt(args, "nested") else left.list_members()
-    right_members = (
-        _descendants(ctx, right, errors) if _opt(args, "nested") else right.list_members()
-    )
-    payload = _compare(
-        ctx,
-        left,
-        right,
-        list(left_members),
-        list(right_members),
-        mode,
-        bool(_opt(args, "ignore_case_paths")),
-        args,
-    )
+    right_members = _descendants(ctx, right, errors) if _opt(args, "nested") else right.list_members()
+    payload = _compare(ctx, left, right, list(left_members), list(right_members), mode, bool(_opt(args, "ignore_case_paths")), args)
     ctx.emit(payload, diff_text(payload))
     return ExitCode.PARTIAL if errors else ExitCode.OK
 
@@ -429,9 +330,7 @@ def run_duplicates(ctx: Context, paths: Sequence[Path], args: object) -> int:
     errors: list[str] = []
     for path in paths:
         session = _root(ctx, path)
-        source: Iterable[Member] = (
-            _descendants(ctx, session, errors) if _opt(args, "nested") else session.list_members()
-        )
+        source: Iterable[Member] = _descendants(ctx, session, errors) if _opt(args, "nested") else session.list_members()
         for member in source:
             if member.member_type == "file" and member.size:
                 grouped[member.size].append((_owner(ctx, session, member), member))
@@ -458,13 +357,7 @@ def run_duplicates(ctx: Context, paths: Sequence[Path], args: object) -> int:
                 }
             )
     payload = envelope(
-        "duplicates",
-        "partial" if errors else "completed",
-        groups=groups,
-        limitations=[
-            "Archive storage savings are unavailable unless the format exposes them reliably."
-        ],
-        errors=errors,
+        "duplicates", "partial" if errors else "completed", groups=groups, limitations=["Archive storage savings are unavailable unless the format exposes them reliably."], errors=errors
     )
     ctx.emit(payload, duplicates_text(payload), groups)
     return ExitCode.PARTIAL if errors else ExitCode.OK
@@ -476,29 +369,11 @@ def run_nested(ctx: Context, path: Path, depth: int | None) -> int:
     errors: list[str] = []
     found = []
     limit = depth or ctx.budget.limits.max_depth or 1
-    for member in iter_nested(
-        session,
-        budget=ctx.budget,
-        workspace=ctx.workspace,
-        password=ctx.password,
-        force=ctx.force,
-        max_depth=limit,
-        sessions=ctx.sessions,
-        errors=errors,
-    ):
+    for member in iter_nested(session, budget=ctx.budget, workspace=ctx.workspace, password=ctx.password, force=ctx.force, max_depth=limit, sessions=ctx.sessions, errors=errors):
         if member.nested_format:
             found.append(member.to_dict())
-    payload = envelope(
-        "nested",
-        "partial" if errors else "completed",
-        archives=found,
-        count=len(found),
-        errors=errors,
-    )
-    text = (
-        "".join(f"{item['virtual_path']} {item['nested_format']}\n" for item in found)
-        or "No nested archives.\n"
-    )
+    payload = envelope("nested", "partial" if errors else "completed", archives=found, count=len(found), errors=errors)
+    text = "".join(f"{item['virtual_path']} {item['nested_format']}\n" for item in found) or "No nested archives.\n"
     ctx.emit(payload, text, found)
     return ExitCode.PARTIAL if errors else ExitCode.OK
 
@@ -514,24 +389,11 @@ def run_safety(ctx: Context, path: Path, *, nested: bool) -> int:
             if item.nesting_level:
                 members.append(item)
                 depth = max(depth, item.nesting_level + 1)
-    findings = analyse(
-        members,
-        compressed_size=session.path.stat().st_size,
-        limits=ctx.budget.limits,
-        nested_depth=depth,
-    )
+    findings = analyse(members, compressed_size=session.path.stat().st_size, limits=ctx.budget.limits, nested_depth=depth)
     payload = envelope(
-        "safety",
-        "completed",
-        findings=[item.to_dict() for item in findings],
-        limitations=[
-            "A safety scan does not detect malware and does not prove an archive is safe."
-        ],
-        errors=errors,
+        "safety", "completed", findings=[item.to_dict() for item in findings], limitations=["A safety scan does not detect malware and does not prove an archive is safe."], errors=errors
     )
-    ctx.emit(
-        payload, findings_text(payload, colour=ctx.colour), [item.to_dict() for item in findings]
-    )
+    ctx.emit(payload, findings_text(payload, colour=ctx.colour), [item.to_dict() for item in findings])
     return ExitCode.OK
 
 
@@ -545,11 +407,7 @@ def run_test(ctx: Context, path: Path, *, full: bool, nested: bool) -> int:
     for member in targets:
         owner = _owner(ctx, session, member)
         if not full:
-            outcome = (
-                "unsupported"
-                if member.compression and str(member.compression).startswith("unsupported")
-                else "passed"
-            )
+            outcome = "unsupported" if member.compression and str(member.compression).startswith("unsupported") else "passed"
             if member.member_type == "other":
                 outcome = "unsupported"
         else:
@@ -565,11 +423,7 @@ def run_test(ctx: Context, path: Path, *, full: bool, nested: bool) -> int:
         overall, code = "incomplete", ExitCode.PARTIAL
     else:
         overall, code = "passed", ExitCode.OK
-    verification = (
-        "Full mode decompresses regular files and checks stored checksums when present."
-        if full
-        else "Structural mode validates accessible metadata. Member bytes were not recomputed."
-    )
+    verification = "Full mode decompresses regular files and checks stored checksums when present." if full else "Structural mode validates accessible metadata. Member bytes were not recomputed."
     if not any(item.checksum_algorithm for item in targets):
         verification += " This format did not expose stored member checksums."
     payload = envelope(
@@ -597,20 +451,11 @@ def run_report(ctx: Context, path: Path, *, full: bool, nested: bool) -> int:
     if not nested:
         sniff_nested(session, members, ctx.budget)
     summary = archive_summary(session, members)
-    findings = analyse(
-        members, compressed_size=session.path.stat().st_size, limits=ctx.budget.limits
-    )
+    findings = analyse(members, compressed_size=session.path.stat().st_size, limits=ctx.budget.limits)
     counts = {"passed": 0, "failed": 0, "skipped": 0, "unsupported": 0}
     for member in members:
         owner = _owner(ctx, session, member)
-        if not full:
-            outcome = (
-                "unsupported"
-                if str(member.compression or "").startswith("unsupported")
-                else "passed"
-            )
-        else:
-            outcome = owner.test_member(member, ctx.budget)
+        outcome = ("unsupported" if str(member.compression or "").startswith("unsupported") else "passed") if not full else owner.test_member(member, ctx.budget)
         counts[outcome] += 1
     groups = _duplicate_groups(ctx, session, members)
     payload = envelope(
@@ -631,10 +476,7 @@ def run_report(ctx: Context, path: Path, *, full: bool, nested: bool) -> int:
         limitations=list(session.limitations) + errors,
     )
     text = inspect_text(payload, colour=ctx.colour) + findings_text(payload, colour=ctx.colour)
-    text += (
-        f"\nIntegrity ({payload['integrity_outcome']}): "
-        f"{counts['passed']} passed, {counts['failed']} failed\n"
-    )
+    text += f"\nIntegrity ({payload['integrity_outcome']}): {counts['passed']} passed, {counts['failed']} failed\n"
     text += f"Duplicate groups: {len(groups)}\n"
     ctx.emit(payload, text, [item.to_dict() for item in findings])
     if counts["failed"]:
@@ -642,9 +484,7 @@ def run_report(ctx: Context, path: Path, *, full: bool, nested: bool) -> int:
     return ExitCode.PARTIAL if errors else ExitCode.OK
 
 
-def _duplicate_groups(
-    ctx: Context, session: ArchiveSession, members: list[Member]
-) -> list[dict[str, object]]:
+def _duplicate_groups(ctx: Context, session: ArchiveSession, members: list[Member]) -> list[dict[str, object]]:
     grouped: dict[int, list[Member]] = defaultdict(list)
     for member in members:
         if member.member_type == "file" and member.size:
@@ -684,13 +524,7 @@ def run_formats(ctx: Context) -> int:
 
 def run_version(ctx: Context, version: str) -> int:
     """Show version information."""
-    payload = envelope(
-        "version",
-        "completed",
-        version=version,
-        python=sys.version.split()[0],
-        platform=sys.platform,
-    )
+    payload = envelope("version", "completed", version=version, python=sys.version.split()[0], platform=sys.platform)
     ctx.emit(payload, f"archive-explorer {version}\nPython {payload['python']}\n{sys.platform}\n")
     return ExitCode.OK
 
@@ -706,9 +540,7 @@ def release(ctx: Context) -> None:
 
 
 def _root(ctx: Context, path: Path) -> ArchiveSession:
-    session = open_archive(
-        path, password=ctx.password, archive_format=ctx.archive_format, force=ctx.force
-    )
+    session = open_archive(path, password=ctx.password, archive_format=ctx.archive_format, force=ctx.force)
     ctx.sessions.append(session)
     return session
 
@@ -718,35 +550,17 @@ def _subject(ctx: Context, path: Path, member: str | None) -> tuple[ArchiveSessi
         session = _root(ctx, path)
         return session, session.list_members()
     session, selected = resolve_chain(
-        path,
-        parse_virtual_path(member),
-        password=ctx.password,
-        archive_format=ctx.archive_format,
-        force=ctx.force,
-        budget=ctx.budget,
-        workspace=ctx.workspace,
-        sessions=ctx.sessions,
+        path, parse_virtual_path(member), password=ctx.password, archive_format=ctx.archive_format, force=ctx.force, budget=ctx.budget, workspace=ctx.workspace, sessions=ctx.sessions
     )
     spilled = ctx.workspace.spill(session.open_member(selected, ctx.budget))
-    nested = open_archive(
-        spilled, display_path=selected.virtual_path(), password=ctx.password, force=ctx.force
-    )
+    nested = open_archive(spilled, display_path=selected.virtual_path(), password=ctx.password, force=ctx.force)
     nested.materialised = True
     ctx.sessions.append(nested)
     return nested, nested.list_members()
 
 
 def _descendants(ctx: Context, session: ArchiveSession, errors: list[str]) -> Iterable[Member]:
-    return iter_nested(
-        session,
-        budget=ctx.budget,
-        workspace=ctx.workspace,
-        password=ctx.password,
-        force=ctx.force,
-        max_depth=ctx.budget.limits.max_depth or 1,
-        sessions=ctx.sessions,
-        errors=errors,
-    )
+    return iter_nested(session, budget=ctx.budget, workspace=ctx.workspace, password=ctx.password, force=ctx.force, max_depth=ctx.budget.limits.max_depth or 1, sessions=ctx.sessions, errors=errors)
 
 
 def _owner(ctx: Context, root: ArchiveSession, member: Member) -> ArchiveSession:
@@ -762,12 +576,7 @@ def _under(members: list[Member], prefix: object) -> list[Member]:
     if not prefix:
         return list(members)
     text = str(prefix).replace("\\", "/").rstrip("/")
-    return [
-        member
-        for member in members
-        if member.normalised_path.rstrip("/") == text
-        or member.normalised_path.startswith(text + "/")
-    ]
+    return [member for member in members if member.normalised_path.rstrip("/") == text or member.normalised_path.startswith(text + "/")]
 
 
 def _sort(members: list[Member], key: object, descending: bool) -> list[Member]:
@@ -786,10 +595,7 @@ def _sort(members: list[Member], key: object, descending: bool) -> list[Member]:
             return (False, -ratio if descending else ratio)
         if name == "ratio":
             return (True, 0)
-        return (
-            member.normalised_path.casefold() if descending else member.normalised_path,
-            member.occurrence,
-        )
+        return (member.normalised_path.casefold() if descending else member.normalised_path, member.occurrence)
 
     reverse = descending and name == "name"
     return sorted(members, key=sort_key, reverse=reverse)
@@ -815,13 +621,9 @@ def _matches(member: Member, args: object) -> bool:
     if _opt(args, "entry_type"):
         checks.append(member.member_type == _opt(args, "entry_type"))
     if _opt(args, "min_size") is not None:
-        checks.append(
-            member.size is not None and member.size >= _required_int(_opt(args, "min_size"))
-        )
+        checks.append(member.size is not None and member.size >= _required_int(_opt(args, "min_size")))
     if _opt(args, "max_size_filter") is not None:
-        checks.append(
-            member.size is not None and member.size <= _required_int(_opt(args, "max_size_filter"))
-        )
+        checks.append(member.size is not None and member.size <= _required_int(_opt(args, "max_size_filter")))
     after = _opt(args, "modified_after")
     before = _opt(args, "modified_before")
     if isinstance(after, datetime):
@@ -829,10 +631,7 @@ def _matches(member: Member, args: object) -> bool:
     if isinstance(before, datetime):
         checks.append(member.mtime is not None and member.mtime.date() <= before.date())
     if _opt(args, "compression"):
-        checks.append(
-            bool(member.compression)
-            and str(_opt(args, "compression")).lower() in str(member.compression).lower()
-        )
+        checks.append(bool(member.compression) and str(_opt(args, "compression")).lower() in str(member.compression).lower())
     if _opt(args, "encrypted"):
         checks.append(member.encrypted is True)
     if _opt(args, "not_encrypted"):
@@ -859,16 +658,7 @@ def _matcher(pattern: str, regex: bool, ignore_case: bool) -> Callable[[str], bo
 
 
 def _search_member(
-    ctx: Context,
-    session: ArchiveSession,
-    member: Member,
-    matcher: Callable[[str], bool],
-    encoding: str,
-    policy: str,
-    binary: bool,
-    context: int,
-    count_only: bool,
-    names_only: bool,
+    ctx: Context, session: ArchiveSession, member: Member, matcher: Callable[[str], bool], encoding: str, policy: str, binary: bool, context: int, count_only: bool, names_only: bool
 ) -> list[dict[str, object]]:
     chunks: list[bytes] = []
     with session.open_member(member, ctx.budget) as reader:
@@ -885,11 +675,7 @@ def _search_member(
     data = b"".join(chunks)
     if binary:
         text = data.decode(encoding, errors="replace")
-        return (
-            [{"path": member.virtual_path(), "line": 0, "text": "[binary match]"}]
-            if matcher(text)
-            else []
-        )
+        return [{"path": member.virtual_path(), "line": 0, "text": "[binary match]"}] if matcher(text) else []
     lines = data.decode(encoding, errors=policy).splitlines()
     hits = []
     for number, line in enumerate(lines, start=1):
@@ -949,11 +735,7 @@ def _follow(session: ArchiveSession, member: Member, ctx: Context) -> Member:
     current = member
     while current.member_type == "symlink":
         if not ctx.follow_symlinks:
-            raise AppError(
-                f"{current.path} is a symbolic link to "
-                f"{current.link_target or 'an unspecified target'}",
-                ExitCode.UNSUPPORTED,
-            )
+            raise AppError(f"{current.path} is a symbolic link to {current.link_target or 'an unspecified target'}", ExitCode.UNSUPPORTED)
         target = current.link_target or ""
         if not target or is_absolute_member(target) or has_traversal(target) or target in seen:
             raise AppError("refusing to follow an unsafe or cyclic symbolic link", ExitCode.SAFETY)
@@ -962,49 +744,29 @@ def _follow(session: ArchiveSession, member: Member, ctx: Context) -> Member:
     return current
 
 
-def _choose(
-    ctx: Context, session: ArchiveSession, args: object
-) -> list[tuple[ArchiveSession, Member]]:
+def _choose(ctx: Context, session: ArchiveSession, args: object) -> list[tuple[ArchiveSession, Member]]:
     selected: list[tuple[ArchiveSession, Member]] = []
     if _opt(args, "index"):
-        selected.append(
-            (
-                session,
-                select_member(
-                    session.list_members(), Segment(index=_required_int(_opt(args, "index")))
-                ),
-            )
-        )
+        selected.append((session, select_member(session.list_members(), Segment(index=_required_int(_opt(args, "index"))))))
     for virtual in _strings(_opt(args, "paths")):
         segments = parse_virtual_path(str(virtual))
         if len(segments) == 1:
             selected.append((session, select_member(session.list_members(), segments[0])))
             continue
         owner, member = resolve_chain(
-            session.path,
-            segments,
-            password=ctx.password,
-            archive_format=ctx.archive_format,
-            force=ctx.force,
-            budget=ctx.budget,
-            workspace=ctx.workspace,
-            sessions=ctx.sessions,
+            session.path, segments, password=ctx.password, archive_format=ctx.archive_format, force=ctx.force, budget=ctx.budget, workspace=ctx.workspace, sessions=ctx.sessions
         )
         selected.append((owner, member))
     for pattern in _strings(_opt(args, "globs")):
         for member in session.list_members():
-            if fnmatch.fnmatchcase(member.normalised_path, str(pattern)) or fnmatch.fnmatchcase(
-                Path(member.normalised_path).name, str(pattern)
-            ):
+            if fnmatch.fnmatchcase(member.normalised_path, str(pattern)) or fnmatch.fnmatchcase(Path(member.normalised_path).name, str(pattern)):
                 selected.append((session, member))
     if not selected:
         raise AppError("no members selected", ExitCode.NOT_FOUND)
     return selected
 
 
-def _one_file(
-    ctx: Context, session: ArchiveSession, member: Member, output: Path, dry_run: bool
-) -> int:
+def _one_file(ctx: Context, session: ArchiveSession, member: Member, output: Path, dry_run: bool) -> int:
     if member.member_type != "file":
         raise AppError("a single --output path can only receive a regular file", ExitCode.USAGE)
     if output.is_symlink():
@@ -1018,27 +780,13 @@ def _one_file(
     return ExitCode.OK
 
 
-def _extract(
-    ctx: Context,
-    session: ArchiveSession,
-    member: Member,
-    root: Path,
-    *,
-    flatten: bool,
-    dry_run: bool,
-    allow_symlinks: bool,
-    allow_hardlinks: bool,
-) -> Path | None:
+def _extract(ctx: Context, session: ArchiveSession, member: Member, root: Path, *, flatten: bool, dry_run: bool, allow_symlinks: bool, allow_hardlinks: bool) -> Path | None:
     if member.member_type == "other":
         raise AppError(f"refusing special file {member.path}", ExitCode.UNSUPPORTED)
     if member.member_type == "symlink" and not allow_symlinks:
-        raise AppError(
-            f"refusing symbolic link {member.path} without --allow-symlinks", ExitCode.SAFETY
-        )
+        raise AppError(f"refusing symbolic link {member.path} without --allow-symlinks", ExitCode.SAFETY)
     if member.member_type == "hardlink" and not allow_hardlinks:
-        raise AppError(
-            f"refusing hard link {member.path} without --allow-hardlinks", ExitCode.SAFETY
-        )
+        raise AppError(f"refusing hard link {member.path} without --allow-hardlinks", ExitCode.SAFETY)
     relative = Path(member.normalised_path).name if flatten else member.normalised_path
     target = confine(root, relative)
     if member.member_type == "directory":
@@ -1064,9 +812,7 @@ def _extract(
     if member.member_type == "hardlink":
         source = confine(root, member.link_target or "")
         if not source.is_file():
-            raise AppError(
-                "hard link target is not an extracted file inside the destination", ExitCode.SAFETY
-            )
+            raise AppError("hard link target is not an extracted file inside the destination", ExitCode.SAFETY)
         os.link(source, target)
         return target
     _stream_file(session, member, target, ctx)
@@ -1077,10 +823,7 @@ def _stream_file(session: ArchiveSession, member: Member, target: Path, ctx: Con
     descriptor, temporary = tempfile.mkstemp(dir=target.parent, prefix=".archive-explorer-")
     temporary_path = Path(temporary)
     try:
-        with (
-            os.fdopen(descriptor, "wb") as handle,
-            session.open_member(member, ctx.budget) as reader,
-        ):
+        with os.fdopen(descriptor, "wb") as handle, session.open_member(member, ctx.budget) as reader:
             while True:
                 chunk = reader.read(1024 * 1024)
                 if not chunk:
@@ -1094,14 +837,7 @@ def _stream_file(session: ArchiveSession, member: Member, target: Path, ctx: Con
 
 
 def _compare(
-    ctx: Context,
-    left_session: ArchiveSession,
-    right_session: ArchiveSession,
-    left_members: list[Member],
-    right_members: list[Member],
-    mode: str,
-    ignore_case: bool,
-    args: object,
+    ctx: Context, left_session: ArchiveSession, right_session: ArchiveSession, left_members: list[Member], right_members: list[Member], mode: str, ignore_case: bool, args: object
 ) -> dict[str, object]:
     def key(member: Member) -> tuple[str, int]:
         path = member.normalised_path.casefold() if ignore_case else member.normalised_path
@@ -1131,16 +867,8 @@ def _compare(
         if left.member_type != right.member_type:
             type_changed.append({"path": right.virtual_path()})
             continue
-        meta = (
-            left.size != right.size
-            or left.mtime != right.mtime
-            or left.permissions != right.permissions
-        )
-        checksums_differ = (
-            left.checksum_value is not None
-            and right.checksum_value is not None
-            and left.checksum_value != right.checksum_value
-        )
+        meta = left.size != right.size or left.mtime != right.mtime or left.permissions != right.permissions
+        checksums_differ = left.checksum_value is not None and right.checksum_value is not None and left.checksum_value != right.checksum_value
         if mode == "fast":
             if checksums_differ or left.size != right.size:
                 modified.append({"path": right.virtual_path()})
@@ -1173,10 +901,7 @@ def _compare(
             unchanged += 1
     note = None
     if mode == "fast":
-        note = (
-            "Fast mode compares paths, types, declared sizes, timestamps, and stored checksums. "
-            "It does not prove byte-for-byte equality."
-        )
+        note = "Fast mode compares paths, types, declared sizes, timestamps, and stored checksums. It does not prove byte-for-byte equality."
     return envelope(
         "diff",
         "completed",
@@ -1193,14 +918,7 @@ def _compare(
     )
 
 
-def _textual(
-    ctx: Context,
-    left_session: ArchiveSession,
-    right_session: ArchiveSession,
-    left: Member,
-    right: Member,
-    args: object,
-) -> str | None:
+def _textual(ctx: Context, left_session: ArchiveSession, right_session: ArchiveSession, left: Member, right: Member, args: object) -> str | None:
     limit = ctx.budget.limits.max_diff_bytes
     if (left.size or 0) > limit or (right.size or 0) > limit:
         return None
@@ -1214,14 +932,7 @@ def _textual(
     if _opt(args, "ignore_whitespace"):
         left_text = re.sub(r"\s+", " ", left_text)
         right_text = re.sub(r"\s+", " ", right_text)
-    diff = difflib.unified_diff(
-        left_text.splitlines(),
-        right_text.splitlines(),
-        fromfile=left.virtual_path(),
-        tofile=right.virtual_path(),
-        n=_required_int(_opt(args, "context"), 3),
-        lineterm="",
-    )
+    diff = difflib.unified_diff(left_text.splitlines(), right_text.splitlines(), fromfile=left.virtual_path(), tofile=right.virtual_path(), n=_required_int(_opt(args, "context"), 3), lineterm="")
     return "\n".join(diff)
 
 

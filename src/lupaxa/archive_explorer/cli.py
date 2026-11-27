@@ -113,11 +113,7 @@ def _date(value: str) -> datetime:
 
 def build_parser(output: TextIO) -> Parser:
     """Build the archive-explorer parser."""
-    parser = Parser(
-        prog="archive-explorer",
-        description="Inspect, search, and read archives without extracting them completely.",
-        output=output,
-    )
+    parser = Parser(prog="archive-explorer", description="Inspect, search, and read archives without extracting them completely.", output=output)
     parser.add_argument("--version", action="version", version=f"archive-explorer {get_version()}")
     common = _common(output)
     walk = _walk(output)
@@ -159,9 +155,7 @@ def _walk(output: TextIO) -> Parser:
     return walk
 
 
-def _add_archive_commands(
-    sub: argparse._SubParsersAction[Parser], common: Parser, walk: Parser
-) -> None:
+def _add_archive_commands(sub: argparse._SubParsersAction[Parser], common: Parser, walk: Parser) -> None:
     inspect = sub.add_parser("inspect", parents=[common, walk], help="analyse an archive")
     _member_ceiling(inspect)
     inspect.add_argument("archive", type=Path)
@@ -174,9 +168,7 @@ def _add_archive_commands(
     listing.add_argument("--sort", choices=("name", "size", "date", "type", "ratio"))
     listing.add_argument("--descending", action="store_true")
     listing.add_argument("--long", dest="long_format", action="store_true")
-    listing.add_argument(
-        "--type", dest="entry_type", choices=("file", "directory", "symlink", "hardlink", "other")
-    )
+    listing.add_argument("--type", dest="entry_type", choices=("file", "directory", "symlink", "hardlink", "other"))
     listing.add_argument("--limit", type=int)
     listing.add_argument("--offset", type=int)
     tree = sub.add_parser("tree", parents=[common], help="show a virtual directory tree")
@@ -192,9 +184,7 @@ def _add_archive_commands(
     find.add_argument("--regex", action="store_true")
     find.add_argument("--ignore-case", action="store_true")
     find.add_argument("--full-path", action="store_true")
-    find.add_argument(
-        "--type", dest="entry_type", choices=("file", "directory", "symlink", "hardlink", "other")
-    )
+    find.add_argument("--type", dest="entry_type", choices=("file", "directory", "symlink", "hardlink", "other"))
     find.add_argument("--min-size", type=_size)
     find.add_argument("--max-size", dest="max_size_filter", type=_size)
     find.add_argument("--modified-after", type=_date)
@@ -245,9 +235,7 @@ def _add_archive_commands(
     diff.add_argument("--ignore-case-paths", action="store_true")
     diff.add_argument("--ignore-whitespace", action="store_true")
     diff.add_argument("--context", type=int)
-    duplicates = sub.add_parser(
-        "duplicates", parents=[common, walk], help="find duplicate contents"
-    )
+    duplicates = sub.add_parser("duplicates", parents=[common, walk], help="find duplicate contents")
     _member_ceiling(duplicates)
     duplicates.add_argument("archives", type=Path, nargs="+")
     duplicates.add_argument("--hash", dest="hash_algorithm", default="sha256")
@@ -270,13 +258,7 @@ def _add_archive_commands(
 
 
 def main(
-    argv: Sequence[str] | None = None,
-    *,
-    stdout: BinaryIO | None = None,
-    stderr: TextIO | None = None,
-    stdin: TextIO | None = None,
-    environ: dict[str, str] | None = None,
-    home: Path | None = None,
+    argv: Sequence[str] | None = None, *, stdout: BinaryIO | None = None, stderr: TextIO | None = None, stdin: TextIO | None = None, environ: dict[str, str] | None = None, home: Path | None = None
 ) -> int:
     """Run Archive Explorer and return an exit code."""
     out = stdout if stdout is not None else sys.stdout.buffer
@@ -301,14 +283,7 @@ def main(
         return ExitCode.FAILURE
 
 
-def _run(
-    args: argparse.Namespace,
-    out: BinaryIO,
-    err: TextIO,
-    inn: TextIO,
-    env: dict[str, str],
-    home: Path | None,
-) -> int:
+def _run(args: argparse.Namespace, out: BinaryIO, err: TextIO, inn: TextIO, env: dict[str, str], home: Path | None) -> int:
     if getattr(args, "verbose", False) and getattr(args, "quiet", False):
         raise AppError("--verbose and --quiet cannot be combined", ExitCode.USAGE)
     if getattr(args, "json", False) and getattr(args, "jsonl", False):
@@ -341,12 +316,7 @@ def _run(
         try:
             return _dispatch(ctx, args)
         except AppError as exc:
-            if (
-                exc.code == ExitCode.PASSWORD
-                and password is None
-                and err.isatty()
-                and "password" in exc.message
-            ):
+            if exc.code == ExitCode.PASSWORD and password is None and err.isatty() and "password" in exc.message:
                 prompted = getpass.getpass("Password: ", stream=err)
                 ctx.password = prompted
                 ctx.secrets.append(prompted)
@@ -359,13 +329,7 @@ def _run(
 def _dispatch(ctx: Context, args: argparse.Namespace) -> int:
     command = str(args.command)
     if command == "inspect":
-        return run_inspect(
-            ctx,
-            args.archive,
-            detailed=bool(args.detailed),
-            member=args.member,
-            nested=bool(args.nested),
-        )
+        return run_inspect(ctx, args.archive, detailed=bool(args.detailed), member=args.member, nested=bool(args.nested))
     if command == "list":
         return run_list(ctx, args.archive, args)
     if command == "tree":
@@ -420,9 +384,7 @@ def _apply_limits(settings: Settings, args: argparse.Namespace) -> None:
     settings.limits = limits
 
 
-def _password(
-    args: argparse.Namespace, settings: Settings, stdin: TextIO, environ: dict[str, str]
-) -> str | None:
+def _password(args: argparse.Namespace, settings: Settings, stdin: TextIO, environ: dict[str, str]) -> str | None:
     password_file = getattr(args, "password_file", None)
     password_stdin = bool(getattr(args, "password_stdin", False))
     if password_file and password_stdin:
@@ -442,9 +404,7 @@ def _password(
     return None
 
 
-def _colour(
-    args: argparse.Namespace, settings: Settings, stdout: BinaryIO, environ: dict[str, str]
-) -> bool:
+def _colour(args: argparse.Namespace, settings: Settings, stdout: BinaryIO, environ: dict[str, str]) -> bool:
     if getattr(args, "no_colour", False) or environ.get("NO_COLOR") or not settings.colour:
         return False
     if environ.get("FORCE_COLOR"):

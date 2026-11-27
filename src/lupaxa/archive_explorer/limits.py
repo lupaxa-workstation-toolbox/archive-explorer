@@ -57,10 +57,7 @@ class Budget:
             return
         if self.limits.max_member_bytes and size > self.limits.max_member_bytes:
             raise AppError("single member size limit exceeded", ExitCode.LIMIT)
-        if (
-            self.limits.max_decompressed_bytes
-            and self.decompressed + size > self.limits.max_decompressed_bytes
-        ):
+        if self.limits.max_decompressed_bytes and self.decompressed + size > self.limits.max_decompressed_bytes:
             raise AppError("decompressed byte budget exceeded", ExitCode.LIMIT)
 
     def account_read(self, chunk: int, member_total: int) -> None:
@@ -70,10 +67,7 @@ class Budget:
         if self.limits.max_member_bytes and member_total > self.limits.max_member_bytes:
             raise AppError("single member size limit exceeded", ExitCode.LIMIT)
         self.decompressed += chunk
-        if (
-            self.limits.max_decompressed_bytes
-            and self.decompressed > self.limits.max_decompressed_bytes
-        ):
+        if self.limits.max_decompressed_bytes and self.decompressed > self.limits.max_decompressed_bytes:
             raise AppError("decompressed byte budget exceeded", ExitCode.LIMIT)
         self.check_time()
 

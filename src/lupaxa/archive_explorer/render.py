@@ -81,8 +81,7 @@ def inspect_text(payload: dict[str, object], *, colour: bool) -> str:
         f"Archive: {archive['path']}",
         f"Format: {str(archive['format']).upper()}",
         f"Compressed size: {format_bytes(_int_or_none(archive.get('compressed_size')))}",
-        "Uncompressed size: "
-        + format_bytes(_int_or_none(archive.get("declared_uncompressed_size"))),
+        "Uncompressed size: " + format_bytes(_int_or_none(archive.get("declared_uncompressed_size"))),
         "",
         "Members:",
         f"  Files:       {format_count(_count(archive['file_count']))}",
@@ -194,11 +193,7 @@ def member_lines(members: list[dict[str, object]], *, long: bool) -> str:
         when = member.get("mtime") or "unavailable"
         mode = member.get("permissions")
         mode_text = "unavailable" if mode is None else format(_count(mode), "o")
-        lines.append(
-            f"{member['type']:<10} {size:>12} {compressed:>12} {when} {mode_text:>8} "
-            f"{member.get('compression') or 'unavailable':<12} "
-            f"{escape_terminal(str(member['virtual_path']))}"
-        )
+        lines.append(f"{member['type']:<10} {size:>12} {compressed:>12} {when} {mode_text:>8} {member.get('compression') or 'unavailable':<12} {escape_terminal(str(member['virtual_path']))}")
     return "\n".join(lines) + ("\n" if lines else "")
 
 
@@ -248,15 +243,9 @@ def duplicates_text(payload: dict[str, object]) -> str:
         lines.append(f"  Hash: {group['hash']}")
         lines.append(f"  Size: {format_bytes(_int_or_none(group.get('size')))}")
         lines.append(f"  Occurrences: {group['occurrences']}")
-        lines.append(
-            "  Redundant uncompressed bytes: "
-            + format_bytes(_int_or_none(group.get("redundant_uncompressed_bytes")))
-        )
+        lines.append("  Redundant uncompressed bytes: " + format_bytes(_int_or_none(group.get("redundant_uncompressed_bytes"))))
         savings = group.get("estimated_archive_savings")
-        lines.append(
-            "  Estimated archive storage savings: "
-            + (format_bytes(_int_or_none(savings)) if savings is not None else "unavailable")
-        )
+        lines.append("  Estimated archive storage savings: " + (format_bytes(_int_or_none(savings)) if savings is not None else "unavailable"))
         members = group.get("members") or []
         members = _as_list(members)
         for member in members:
@@ -343,15 +332,10 @@ def report_markdown(payload: dict[str, object]) -> str:
     if isinstance(findings, list) and findings:
         for finding in findings:
             finding = _as_dict(finding)
-            lines.append(
-                f"- **{finding['severity']}** `{finding['id']}`: "
-                f"{escape_terminal(str(finding['explanation']))}"
-            )
+            lines.append(f"- **{finding['severity']}** `{finding['id']}`: {escape_terminal(str(finding['explanation']))}")
     else:
         lines.append("- No findings.")
-    lines.extend(
-        ["", "## Integrity", "", f"- Outcome: {payload.get('integrity_outcome', 'not run')}"]
-    )
+    lines.extend(["", "## Integrity", "", f"- Outcome: {payload.get('integrity_outcome', 'not run')}"])
     lines.extend(["", "## Limitations", ""])
     limitations = payload.get("limitations") or []
     if isinstance(limitations, list) and limitations:
@@ -367,36 +351,15 @@ def report_html(payload: dict[str, object]) -> str:
     archive = payload["archive"]
     archive = _as_dict(archive)
     rows = []
-    for key in (
-        "path",
-        "format",
-        "compressed_size",
-        "declared_uncompressed_size",
-        "file_count",
-        "directory_count",
-        "symlink_count",
-        "backend",
-    ):
-        rows.append(
-            "<tr><th>"
-            + html.escape(key)
-            + "</th><td>"
-            + html.escape(str(archive.get(key)))
-            + "</td></tr>"
-        )
+    for key in ("path", "format", "compressed_size", "declared_uncompressed_size", "file_count", "directory_count", "symlink_count", "backend"):
+        rows.append("<tr><th>" + html.escape(key) + "</th><td>" + html.escape(str(archive.get(key))) + "</td></tr>")
     finding_rows = []
     findings = payload.get("warnings") or []
     if isinstance(findings, list):
         for finding in findings:
             finding = _as_dict(finding)
             finding_rows.append(
-                "<tr><td>"
-                + html.escape(str(finding["severity"]))
-                + "</td><td>"
-                + html.escape(str(finding["id"]))
-                + "</td><td>"
-                + html.escape(str(finding["explanation"]))
-                + "</td></tr>"
+                "<tr><td>" + html.escape(str(finding["severity"])) + "</td><td>" + html.escape(str(finding["id"])) + "</td><td>" + html.escape(str(finding["explanation"])) + "</td></tr>"
             )
     body = """<!DOCTYPE html>
 <html lang="en">

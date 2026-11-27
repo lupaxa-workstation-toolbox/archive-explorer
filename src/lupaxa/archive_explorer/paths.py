@@ -67,10 +67,7 @@ def is_reserved_name(part: str) -> bool:
 
 def has_invalid_characters(path: str) -> bool:
     """Return whether a path contains characters that are unsafe on Windows."""
-    for part in path_parts(path):
-        if _INVALID.search(part) or part.endswith(" ") or part.endswith("."):
-            return True
-    return False
+    return any(_INVALID.search(part) or part.endswith(" ") or part.endswith(".") for part in path_parts(path))
 
 
 def confine(root: Path, relative: str) -> Path:
@@ -101,9 +98,7 @@ def confine(root: Path, relative: str) -> Path:
 
 def same_nfc(left: str, right: str) -> bool:
     """Return whether two paths collide under Unicode NFC."""
-    return (
-        unicodedata.normalize("NFC", left) == unicodedata.normalize("NFC", right) and left != right
-    )
+    return unicodedata.normalize("NFC", left) == unicodedata.normalize("NFC", right) and left != right
 
 
 def open_no_follow(path: Path) -> int:
